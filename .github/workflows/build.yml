@@ -2,7 +2,7 @@ name: Build
 on: workflow_dispatch
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-14
     steps:
       - uses: actions/checkout@v4
         with: {repository: cxiang519-gif/QuotaMeter, ref: v1.3.0}
