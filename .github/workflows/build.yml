@@ -6,12 +6,24 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: {repository: cxiang519-gif/QuotaMeter, ref: v1.3.0}
+      - name: Select Xcode 16
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_16*.app 2>/dev/null | sort -V | tail -1)
+          if [ -n "$XCODE" ]; then sudo xcode-select -s "$XCODE"; fi
+          xcodebuild -version
       - name: Build
         working-directory: ios
         run: |
-          xcodebuild -project QMApp.xcodeproj -target QMApp -configuration Release -sdk iphoneos CONFIGURATION_BUILD_DIR="$PWD/.xbuild" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
-          APP=.xbuild/QuotaMeterIOS.app
+          set +e
+          xcodebuild -project QMApp.xcodeproj -target QMApp -configuration Release -sdk iphoneos -derivedDataPath "$PWD/.derived" CONFIGURATION_BUILD_DIR="$PWD/.xbuild" ARCHS=arm64 CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO ALWAYS_SEARCH_USER_PATHS=NO build > build.log 2>&1
+          STATUS=$?; grep -E "error:|BUILD" build.log | head -30; exit $STATUS
+      - name: Package
+        working-directory: ios
+        run: |
+          APP=.xbuild/QuotaMeterIOS.app; cp AppIcon*.png "$APP/" || true
+          codesign --force --sign - --entitlements Widget/Widget.entitlements "$APP/PlugIns/QuotaWidget.appex" || true
           codesign --force --sign - --entitlements App/App.entitlements "$APP" || true
           mkdir Payload && cp -R "$APP" Payload/ && zip -qr QuotaMeterIOS-unsigned.ipa Payload
       - uses: actions/upload-artifact@v4
-        with: {name: ipa, path: ios/QuotaMeterIOS-unsigned.ipa}
+        if: always()
+        with: {name: ipa-and-log, path: "ios/QuotaMeterIOS-unsigned.ipa"}
